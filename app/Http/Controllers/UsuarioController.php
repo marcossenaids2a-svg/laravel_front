@@ -35,15 +35,18 @@ class UsuarioController extends Controller
             $usuario->ativo = $dados['ativo'] ?? true;
             $usuario->save();
 
+            // Oculta a senha hashada antes de retornar para o front-end por segurança
+            $usuario->makeHidden('senha');
+
             return response()->json([
-                'message' => 'Usuário criado com sucesso!',
+                'mensagem' => 'Usuário criado com sucesso!',
                 'usuario' => $usuario,
                 'erro' => 'n'
             ], 201);
 
         } catch (\Throwable $th) {
             return response()->json([
-                'message' => 'Erro ao criar usuário.',
+                'mensagem' => 'Erro ao criar usuário.',
                 'erro' => 's'
             ], 500);
         }
@@ -60,10 +63,13 @@ class UsuarioController extends Controller
 
         if (!$usuario) {
             return response()->json([
-                'message' => 'Usuário não encontrado.',
+                'mensagem' => 'Usuário não encontrado.',
                 'erro' => 's'
             ], 404);
         }
+
+        // Oculta a senha por segurança
+        $usuario->makeHidden('senha');
 
         return response()->json([
             'usuario' => $usuario,
@@ -74,8 +80,11 @@ class UsuarioController extends Controller
     // LISTAR TODOS OS USUÁRIOS
     public function listar_usuarios(Request $request)
     {
+        // Certifique-se de não listar as senhas expostas, usando o hidden do model ou explicitando os campos
+        $usuarios = Usuario::all()->makeHidden('senha');
+
         return response()->json([
-            'usuarios' => Usuario::all(),
+            'usuarios' => $usuarios,
             'erro' => 'n'
         ], 200);
     }
@@ -127,13 +136,13 @@ class UsuarioController extends Controller
             $usuario->save();
 
             return response()->json([
-                'message' => 'Usuário atualizado com sucesso!',
+                'mensagem' => 'Usuário atualizado com sucesso!',
                 'erro' => 'n'
             ], 200);
 
         } catch (\Throwable $th) {
             return response()->json([
-                'message' => 'Erro ao atualizar usuário.',
+                'mensagem' => 'Erro ao atualizar usuário.',
                 'erro' => 's'
             ], 500);
         }
@@ -151,13 +160,13 @@ class UsuarioController extends Controller
             $usuario->delete();
 
             return response()->json([
-                'message' => 'Usuário deletado com sucesso!',
+                'mensagem' => 'Usuário deletado com sucesso!',
                 'erro' => 'n'
             ], 200);
 
         } catch (\Throwable $th) {
             return response()->json([
-                'message' => 'Erro ao deletar usuário.',
+                'mensagem' => 'Erro ao deletar usuário.',
                 'erro' => 's'
             ], 500);
         }
@@ -178,7 +187,7 @@ class UsuarioController extends Controller
             !Hash::check($dados['senha'], $usuario->senha)
         ) {
             return response()->json([
-                'message' => 'Email ou senha inválidos.',
+                'mensagem' => 'Email ou senha inválidos.',
                 'erro' => 's'
             ], 401);
         }
@@ -191,7 +200,7 @@ class UsuarioController extends Controller
         $userToken->save();
 
         return response()->json([
-            'message' => 'Login realizado com sucesso!',
+            'mensagem' => 'Login realizado com sucesso!',
             'erro' => 'n',
             'usuario_id' => $usuario->id,
             'token' => $userToken->token
@@ -216,7 +225,7 @@ class UsuarioController extends Controller
 
         if (!$token) {
             return response()->json([
-                'message' => 'Token inválido ou já desconectado.',
+                'mensagem' => 'Token inválido ou já desconectado.',
                 'erro' => 's'
             ], 401);
         }
@@ -224,8 +233,18 @@ class UsuarioController extends Controller
         $token->delete();
 
         return response()->json([
-            'message' => 'Logout realizado com sucesso!',
+            'mensagem' => 'Logout realizado com sucesso!',
             'erro' => 'n'
         ], 200);
     }
+}
+
+public function tabela_html(Request $request)
+{
+    $dados = Usuario::select('usuario.nome', 'usuario.email', 'usuario.tipo', 'usuario.ativo, 'funcionario.nome, 'funcionario.email', 'funcionario.cargo')
+    ->join('funcionario', 'usuario.id', '=', 'funcionario.usuario_id')
+    ->get();
+
+
+        Return view('tabela')->with('dados', $dados);
 }

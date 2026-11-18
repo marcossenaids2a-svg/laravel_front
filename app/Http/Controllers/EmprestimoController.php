@@ -2,31 +2,47 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Emprestimo;
+use Illuminate\Contracts\View\View;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class EmprestimoController extends Controller
 {
-    public function index()
+    public function index(Request $request): View
     {
-        return view('emprestimos');
+        return view('emprestimos', [
+            'usuario' => $request->attributes->get('usuario'),
+        ]);
     }
 
     // LISTAR EMPRÉSTIMOS
-    public function listar_emprestimos()
+    public function listar_emprestimos(Request $request): JsonResponse
     {
-        return response()->json(Emprestimo::all());
+        $emprestimos = Emprestimo::query();
+
+        if (! $request->attributes->get('admin')) {
+            $emprestimos->where('id_usuario', $request->attributes->get('usuario')->id);
+        }
+
+        return response()->json($emprestimos->get());
     }
 
     // VER UM EMPRÉSTIMO
-    public function ver_emprestimo($id)
+    public function ver_emprestimo(Request $request, int $id): JsonResponse
     {
-        $emprestimo = Emprestimo::find($id);
+        $emprestimos = Emprestimo::query();
 
-        if (!$emprestimo) {
+        if (! $request->attributes->get('admin')) {
+            $emprestimos->where('id_usuario', $request->attributes->get('usuario')->id);
+        }
+
+        $emprestimo = $emprestimos->find($id);
+
+        if (! $emprestimo) {
             return response()->json([
-                'mensagem' => 'Empréstimo não encontrado.'
+                'mensagem' => 'Empréstimo não encontrado.',
             ], 404);
         }
 
@@ -48,7 +64,7 @@ class EmprestimoController extends Controller
 
         return response()->json([
             'mensagem' => 'Empréstimo cadastrado com sucesso!',
-            'emprestimo' => $emprestimo
+            'emprestimo' => $emprestimo,
         ], 201);
     }
 
@@ -57,9 +73,9 @@ class EmprestimoController extends Controller
     {
         $emprestimo = Emprestimo::find($id);
 
-        if (!$emprestimo) {
+        if (! $emprestimo) {
             return response()->json([
-                'mensagem' => 'Empréstimo não encontrado.'
+                'mensagem' => 'Empréstimo não encontrado.',
             ], 404);
         }
 
@@ -75,7 +91,7 @@ class EmprestimoController extends Controller
 
         return response()->json([
             'mensagem' => 'Empréstimo alterado com sucesso!',
-            'emprestimo' => $emprestimo->fresh()
+            'emprestimo' => $emprestimo->fresh(),
         ]);
     }
 
@@ -84,9 +100,9 @@ class EmprestimoController extends Controller
     {
         $emprestimo = Emprestimo::find($id);
 
-        if (!$emprestimo) {
+        if (! $emprestimo) {
             return response()->json([
-                'mensagem' => 'Empréstimo não encontrado.'
+                'mensagem' => 'Empréstimo não encontrado.',
             ], 404);
         }
 
@@ -94,11 +110,11 @@ class EmprestimoController extends Controller
             $emprestimo->delete();
 
             return response()->json([
-                'mensagem' => 'Empréstimo excluído com sucesso!'
+                'mensagem' => 'Empréstimo excluído com sucesso!',
             ]);
         } catch (QueryException $e) {
             return response()->json([
-                'mensagem' => 'Não foi possível excluir. Existem registros vinculados a este empréstimo.'
+                'mensagem' => 'Não foi possível excluir. Existem registros vinculados a este empréstimo.',
             ], 409);
         }
     }

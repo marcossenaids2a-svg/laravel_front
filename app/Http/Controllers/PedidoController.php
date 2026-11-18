@@ -3,31 +3,46 @@
 namespace App\Http\Controllers;
 
 use App\Models\Pedido;
-use Illuminate\Http\Request;
+use Illuminate\Contracts\View\View;
 use Illuminate\Database\QueryException;
-use App\Http\Controllers\PedidoController;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class PedidoController extends Controller
 {
-    public function index()
+    public function index(Request $request): View
     {
-        return view('pedidos');
+        return view('pedidos', [
+            'usuario' => $request->attributes->get('usuario'),
+        ]);
     }
 
     // Listar todos os pedidos
-    public function listar_pedidos()
+    public function listar_pedidos(Request $request): JsonResponse
     {
-        return response()->json(Pedido::all());
+        $pedidos = Pedido::query();
+
+        if (! $request->attributes->get('admin')) {
+            $pedidos->where('id_usuario', $request->attributes->get('usuario')->id);
+        }
+
+        return response()->json($pedidos->get());
     }
 
     // Consultar pedido por ID
-    public function ver_pedido($id)
+    public function ver_pedido(Request $request, int $id): JsonResponse
     {
-        $pedido = Pedido::find($id);
+        $pedidos = Pedido::query();
 
-        if (!$pedido) {
+        if (! $request->attributes->get('admin')) {
+            $pedidos->where('id_usuario', $request->attributes->get('usuario')->id);
+        }
+
+        $pedido = $pedidos->find($id);
+
+        if (! $pedido) {
             return response()->json([
-                'mensagem' => 'Pedido não encontrado.'
+                'mensagem' => 'Pedido não encontrado.',
             ], 404);
         }
 
@@ -48,7 +63,7 @@ class PedidoController extends Controller
 
         return response()->json([
             'mensagem' => 'Pedido cadastrado com sucesso!',
-            'pedido' => $pedido
+            'pedido' => $pedido,
         ], 201);
     }
 
@@ -57,9 +72,9 @@ class PedidoController extends Controller
     {
         $pedido = Pedido::find($id);
 
-        if (!$pedido) {
+        if (! $pedido) {
             return response()->json([
-                'mensagem' => 'Pedido não encontrado.'
+                'mensagem' => 'Pedido não encontrado.',
             ], 404);
         }
 
@@ -74,7 +89,7 @@ class PedidoController extends Controller
 
         return response()->json([
             'mensagem' => 'Pedido alterado com sucesso!',
-            'pedido' => $pedido
+            'pedido' => $pedido,
         ]);
     }
 
@@ -83,9 +98,9 @@ class PedidoController extends Controller
     {
         $pedido = Pedido::find($id);
 
-        if (!$pedido) {
+        if (! $pedido) {
             return response()->json([
-                'mensagem' => 'Pedido não encontrado.'
+                'mensagem' => 'Pedido não encontrado.',
             ], 404);
         }
 
@@ -93,11 +108,11 @@ class PedidoController extends Controller
             $pedido->delete();
 
             return response()->json([
-                'mensagem' => 'Pedido deletado com sucesso!'
+                'mensagem' => 'Pedido deletado com sucesso!',
             ]);
         } catch (QueryException $e) {
             return response()->json([
-                'mensagem' => 'Não foi possível excluir o pedido, pois existem registros relacionados.'
+                'mensagem' => 'Não foi possível excluir o pedido, pois existem registros relacionados.',
             ], 409);
         }
     }

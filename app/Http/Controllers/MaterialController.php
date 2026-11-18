@@ -3,15 +3,18 @@
 namespace App\Http\Controllers;
 
 use App\Models\Material;
-use Illuminate\Http\Request;
+use Illuminate\Contracts\View\View;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\Request;
 
 class MaterialController extends Controller
 {
     // ABRIR A PÁGINA DE MATERIAIS
-    public function index()
+    public function index(Request $request): View
     {
-        return view('materiais');
+        return view('materiais', [
+            'usuario' => $request->attributes->get('usuario'),
+        ]);
     }
 
     // LISTAR TODOS OS MATERIAIS
@@ -25,9 +28,9 @@ class MaterialController extends Controller
     {
         $material = Material::find($id);
 
-        if (!$material) {
+        if (! $material) {
             return response()->json([
-                'mensagem' => 'Material não encontrado.'
+                'mensagem' => 'Material não encontrado.',
             ], 404);
         }
 
@@ -54,7 +57,7 @@ class MaterialController extends Controller
 
         return response()->json([
             'mensagem' => 'Material cadastrado com sucesso!',
-            'material' => $material
+            'material' => $material,
         ], 201);
     }
 
@@ -63,14 +66,14 @@ class MaterialController extends Controller
     {
         $material = Material::find($id);
 
-        if (!$material) {
+        if (! $material) {
             return response()->json([
-                'mensagem' => 'Material não encontrado.'
+                'mensagem' => 'Material não encontrado.',
             ], 404);
         }
 
         $dados = $request->validate([
-            'codigo' => 'sometimes|required|string|max:255|unique:materiais,codigo,' . $id,
+            'codigo' => 'sometimes|required|string|max:255|unique:materiais,codigo,'.$id,
             'nome' => 'sometimes|required|string|max:255',
             'descricao' => 'sometimes|nullable|string',
             'id_categoria' => 'sometimes|required|integer|exists:categorias,id',
@@ -86,7 +89,7 @@ class MaterialController extends Controller
 
         return response()->json([
             'mensagem' => 'Material atualizado com sucesso!',
-            'material' => $material->fresh()
+            'material' => $material->fresh(),
         ]);
     }
 
@@ -95,9 +98,9 @@ class MaterialController extends Controller
     {
         $material = Material::find($id);
 
-        if (!$material) {
+        if (! $material) {
             return response()->json([
-                'mensagem' => 'Material não encontrado.'
+                'mensagem' => 'Material não encontrado.',
             ], 404);
         }
 
@@ -105,11 +108,11 @@ class MaterialController extends Controller
             $material->delete();
 
             return response()->json([
-                'mensagem' => 'Material excluído com sucesso!'
+                'mensagem' => 'Material excluído com sucesso!',
             ]);
         } catch (QueryException $e) {
             return response()->json([
-                'mensagem' => 'Não foi possível excluir o material. Verifique se existem registros vinculados a ele.'
+                'mensagem' => 'Não foi possível excluir o material. Verifique se existem registros vinculados a ele.',
             ], 409);
         }
     }

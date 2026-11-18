@@ -32,9 +32,9 @@
             <h2>Bem-vindo!</h2>
             <p class="subtitle">Entre para acessar o sistema.</p>
 
-            @if (session('erro'))
+            @if (session('error'))
                 <div class="alert alert-danger">
-                    {{ session('erro') }}
+                    {{ session('error') }}
                 </div>
             @endif
 
@@ -55,7 +55,7 @@
                         id="email"
                         name="email"
                         class="form-control"
-                        placeholder="admin@sesi.com"
+                        placeholder="nome@exemplo.com"
                         value="{{ old('email') }}"
                         required
                     >
