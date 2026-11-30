@@ -55,7 +55,7 @@
             <div class="user-area">
                 <div class="avatar">A</div>
                 <div>
-                    <strong>Administrador</strong>
+                    <strong>{{ $usuario->nome }}</strong>
                     <small>Robótica LMT</small>
                 </div>
             </div>
@@ -69,9 +69,9 @@
                     <p>Consulte os equipamentos e componentes disponíveis para as atividades de robótica.</p>
                 </div>
 
-                <button type="button" class="btn-new" id="btnNovoMaterial">
+                <a href="{{ route('materiais.create') }}" class="btn-new">
                     + Novo material
-                </button>
+                </a>
             </div>
 
             <div class="summary-grid">
@@ -79,7 +79,7 @@
                     <span class="summary-icon">▤</span>
                     <div>
                         <p>Total de materiais</p>
-                        <h3 id="totalMateriais">12</h3>
+                        <h3 id="totalMateriais">{{ $materiais->count() }}</h3>
                     </div>
                 </div>
 
@@ -87,7 +87,7 @@
                     <span class="summary-icon available-icon">✓</span>
                     <div>
                         <p>Disponíveis</p>
-                        <h3 id="totalDisponiveis">11</h3>
+                        <h3 id="totalDisponiveis">{{ $materiais->sum('quantidade_disponivel') }}</h3>
                     </div>
                 </div>
 
@@ -95,7 +95,7 @@
                     <span class="summary-icon loan-icon">⇄</span>
                     <div>
                         <p>Em uso / empréstimo</p>
-                        <h3 id="totalEmprestados">1</h3>
+                        <h3 id="totalEmprestados">{{ $materiais->sum(fn ($material) => $material->quantidade - $material->quantidade_disponivel) }}</h3>
                     </div>
                 </div>
             </div>
@@ -112,18 +112,15 @@
 
                 <select id="filtroCategoria" class="form-select">
                     <option value="">Categoria: Todas</option>
-                    <option value="Robótica">Robótica</option>
-                    <option value="Eletrônica">Eletrônica</option>
-                    <option value="Sensores">Sensores</option>
-                    <option value="Ferramentas">Ferramentas</option>
-                    <option value="Processamento">Processamento</option>
-                    <option value="Mecânica">Mecânica</option>
+                    @foreach ($categorias as $categoria)
+                        <option value="{{ $categoria->nome }}">{{ $categoria->nome }}</option>
+                    @endforeach
                 </select>
 
                 <select id="filtroDisponibilidade" class="form-select">
                     <option value="">Disponibilidade: Todas</option>
-                    <option value="Disponível">Disponível</option>
-                    <option value="Em uso">Em uso</option>
+                    <option value="disponivel">Dispon&#237;vel</option>
+                    <option value="indisponivel">Em uso</option>
                 </select>
             </div>
 
@@ -143,125 +140,20 @@
                         </thead>
 
                         <tbody>
-                            <tr data-categoria="Eletrônica" data-disponibilidade="Disponível">
-                                <td>MAT-001</td>
-                                <td class="material-name">Arduino Uno R3</td>
-                                <td><span class="category">Eletrônica</span></td>
-                                <td>Armário A3 - Prat. 2</td>
-                                <td>15 un.</td>
-                                <td>15 un.</td>
-                                <td><span class="status available">Disponível</span></td>
-                            </tr>
-
-                            <tr data-categoria="Robótica" data-disponibilidade="Disponível">
-                                <td>MAT-002</td>
-                                <td class="material-name">Kit LEGO Mindstorms EV3</td>
-                                <td><span class="category">Robótica</span></td>
-                                <td>Armário B1 - Prat. 1</td>
-                                <td>5 un.</td>
-                                <td>5 un.</td>
-                                <td><span class="status available">Disponível</span></td>
-                            </tr>
-
-                            <tr data-categoria="Sensores" data-disponibilidade="Disponível">
-                                <td>MAT-003</td>
-                                <td class="material-name">Sensor Ultrassônico HC-SR04</td>
-                                <td><span class="category">Sensores</span></td>
-                                <td>Armário A3 - Prat. 4</td>
-                                <td>32 un.</td>
-                                <td>32 un.</td>
-                                <td><span class="status available">Disponível</span></td>
-                            </tr>
-
-                            <tr data-categoria="Ferramentas" data-disponibilidade="Disponível">
-                                <td>MAT-004</td>
-                                <td class="material-name">Multímetro Digital</td>
-                                <td><span class="category">Ferramentas</span></td>
-                                <td>Bancada Principal</td>
-                                <td>3 un.</td>
-                                <td>3 un.</td>
-                                <td><span class="status available">Disponível</span></td>
-                            </tr>
-
-                            <tr data-categoria="Processamento" data-disponibilidade="Disponível">
-                                <td>MAT-005</td>
-                                <td class="material-name">Raspberry Pi 4 Model B</td>
-                                <td><span class="category">Processamento</span></td>
-                                <td>Armário A1 - Prat. 1</td>
-                                <td>8 un.</td>
-                                <td>8 un.</td>
-                                <td><span class="status available">Disponível</span></td>
-                            </tr>
-
-                            <tr data-categoria="Ferramentas" data-disponibilidade="Disponível">
-                                <td>MAT-006</td>
-                                <td class="material-name">Ferro de Solda 60W</td>
-                                <td><span class="category">Ferramentas</span></td>
-                                <td>Bancada de Solda</td>
-                                <td>6 un.</td>
-                                <td>6 un.</td>
-                                <td><span class="status available">Disponível</span></td>
-                            </tr>
-
-                            <tr data-categoria="Mecânica" data-disponibilidade="Em uso">
-                                <td>MAT-007</td>
-                                <td class="material-name">Motor DC com Caixa de Redução</td>
-                                <td><span class="category">Mecânica</span></td>
-                                <td>Armário C2 - Prat. 3</td>
-                                <td>12 un.</td>
-                                <td>0 un.</td>
-                                <td><span class="status in-use">Em uso</span></td>
-                            </tr>
-
-                            <tr data-categoria="Eletrônica" data-disponibilidade="Disponível">
-                                <td>MAT-008</td>
-                                <td class="material-name">Protoboard 830 pontos</td>
-                                <td><span class="category">Eletrônica</span></td>
-                                <td>Armário A2 - Prat. 2</td>
-                                <td>20 un.</td>
-                                <td>20 un.</td>
-                                <td><span class="status available">Disponível</span></td>
-                            </tr>
-
-                            <tr data-categoria="Eletrônica" data-disponibilidade="Disponível">
-                                <td>MAT-009</td>
-                                <td class="material-name">Kit de Resistores</td>
-                                <td><span class="category">Eletrônica</span></td>
-                                <td>Gaveteiro E1 - Gav. 4</td>
-                                <td>10 kits</td>
-                                <td>10 kits</td>
-                                <td><span class="status available">Disponível</span></td>
-                            </tr>
-
-                            <tr data-categoria="Sensores" data-disponibilidade="Disponível">
-                                <td>MAT-010</td>
-                                <td class="material-name">Sensor de Linha Infravermelho</td>
-                                <td><span class="category">Sensores</span></td>
-                                <td>Armário A3 - Prat. 3</td>
-                                <td>18 un.</td>
-                                <td>18 un.</td>
-                                <td><span class="status available">Disponível</span></td>
-                            </tr>
-
-                            <tr data-categoria="Robótica" data-disponibilidade="Disponível">
-                                <td>MAT-011</td>
-                                <td class="material-name">Chassi para Robô Móvel</td>
-                                <td><span class="category">Robótica</span></td>
-                                <td>Armário B2 - Prat. 2</td>
-                                <td>7 un.</td>
-                                <td>7 un.</td>
-                                <td><span class="status available">Disponível</span></td>
-                            </tr>
-
-                            <tr data-categoria="Mecânica" data-disponibilidade="Disponível">
-                                <td>MAT-012</td>
-                                <td class="material-name">Micro Servo Motor SG90</td>
-                                <td><span class="category">Mecânica</span></td>
-                                <td>Armário C1 - Prat. 1</td>
-                                <td>25 un.</td>
-                                <td>25 un.</td>
-                                <td><span class="status available">Disponível</span></td>
-                            </tr>
+                            @forelse ($materiais as $material)
+                                @php($disponibilidade = $material->quantidade_disponivel > 0 ? 'disponivel' : 'indisponivel')
+                                <tr data-categoria="{{ $material->categoria?->nome }}" data-disponibilidade="{{ $disponibilidade }}">
+                                    <td>{{ $material->codigo }}</td>
+                                    <td class="material-name">{{ $material->nome }}</td>
+                                    <td><span class="category">{{ $material->categoria?->nome }}</span></td>
+                                    <td>{{ $material->localizacao?->nome }}</td>
+                                    <td>{{ $material->quantidade }} un.</td>
+                                    <td>{{ $material->quantidade_disponivel }} un.</td>
+                                    <td><span class="status {{ $material->quantidade_disponivel > 0 ? 'available' : 'in-use' }}">{{ $material->quantidade_disponivel > 0 ? 'Dispon&#237;vel' : 'Em uso' }}</span></td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="7" class="text-center text-muted">Nenhum material cadastrado.</td></tr>
+                            @endforelse
                         </tbody>
                     </table>
 
@@ -271,16 +163,12 @@
                 </div>
 
                 <div class="table-footer">
-                    <span id="contadorMateriais">Exibindo 12 materiais</span>
-                    <span>Dados demonstrativos</span>
+                    <span id="contadorMateriais">Exibindo {{ $materiais->count() }} materiais</span>
+                    <span>Inventário atualizado</span>
                 </div>
             </div>
 
-            <p class="demo-notice">
-                Os materiais e as quantidades são fictícios e servem apenas para a prototipação.
-            </p>
-
-        </section>
+</section>
     </main>
 </div>
 

@@ -2,30 +2,104 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Admin;
+use App\Models\Categoria;
+use App\Models\Localizacao;
 use App\Models\Material;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class MaterialController extends Controller
 {
-    // ABRIR A PÁGINA DE MATERIAIS
-    public function index(Request $request): View
+    // Verificar se é administrador
+    private function isAdmin(Request $request): bool
     {
+        $usuario = $request->attributes->get('usuario');
+
+        if (! $usuario) {
+            return false;
+        }
+
+        return Admin::where('usuario_id', $usuario->id)->exists();
+    }
+
+    // Verificar permissão administrativa
+    private function verificarAdmin(Request $request): ?JsonResponse
+    {
+        if (! $this->isAdmin($request)) {
+            return response()->json([
+                'mensagem' => 'Você não tem permissão para acessar os materiais.',
+            ], 403);
+        }
+
+        return null;
+    }
+
+    // Abrir página de materiais
+    public function index(Request $request): View|RedirectResponse
+    {
+        if (! $this->isAdmin($request)) {
+            return redirect()->route('minha.area')
+                ->with('error', 'Você não tem permissão para acessar os materiais.');
+        }
+
         return view('materiais', [
             'usuario' => $request->attributes->get('usuario'),
+            'isAdmin' => true,
+            'materiais' => Material::query()->with(['categoria', 'localizacao'])->get(),
+            'categorias' => Categoria::query()->orderBy('nome')->get(),
         ]);
     }
 
-    // LISTAR TODOS OS MATERIAIS
-    public function listar()
+    public function create(Request $request): View
     {
+        return view('materiais_novo', [
+            'usuario' => $request->attributes->get('usuario'),
+            'categorias' => Categoria::query()->orderBy('nome')->get(),
+            'localizacoes' => Localizacao::query()->orderBy('nome')->get(),
+        ]);
+    }
+
+    public function storeWeb(Request $request): RedirectResponse
+    {
+        $dados = $request->validate([
+            'codigo' => ['required', 'string', 'max:255', 'unique:materiais,codigo'],
+            'nome' => ['required', 'string', 'max:255'],
+            'descricao' => ['nullable', 'string'],
+            'id_categoria' => ['required', 'integer', 'exists:categorias,id'],
+            'id_localizacao' => ['required', 'integer', 'exists:localizacoes,id'],
+            'quantidade' => ['required', 'integer', 'min:0'],
+            'quantidade_disponivel' => ['required', 'integer', 'min:0', 'lte:quantidade'],
+            'quantidade_minima' => ['required', 'integer', 'min:0'],
+            'estado' => ['required', 'string', 'max:255'],
+            'tipo_material' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        Material::create($dados);
+
+        return redirect()->route('materiais')->with('success', 'Material cadastrado com sucesso.');
+    }
+
+    // Listar todos os materiais
+    public function listar(Request $request): JsonResponse
+    {
+        if ($erro = $this->verificarAdmin($request)) {
+            return $erro;
+        }
+
         return response()->json(Material::all());
     }
 
-    // CONSULTAR MATERIAL POR ID
-    public function show($id)
+    // Consultar material por ID
+    public function show(Request $request, $id): JsonResponse
     {
+        if ($erro = $this->verificarAdmin($request)) {
+            return $erro;
+        }
+
         $material = Material::find($id);
 
         if (! $material) {
@@ -37,9 +111,13 @@ class MaterialController extends Controller
         return response()->json($material);
     }
 
-    // CADASTRAR MATERIAL
-    public function store(Request $request)
+    // Cadastrar material
+    public function store(Request $request): JsonResponse
     {
+        if ($erro = $this->verificarAdmin($request)) {
+            return $erro;
+        }
+
         $dados = $request->validate([
             'codigo' => 'required|string|max:255|unique:materiais,codigo',
             'nome' => 'required|string|max:255',
@@ -61,9 +139,13 @@ class MaterialController extends Controller
         ], 201);
     }
 
-    // EDITAR MATERIAL
-    public function update(Request $request, $id)
+    // Editar material
+    public function update(Request $request, $id): JsonResponse
     {
+        if ($erro = $this->verificarAdmin($request)) {
+            return $erro;
+        }
+
         $material = Material::find($id);
 
         if (! $material) {
@@ -93,9 +175,13 @@ class MaterialController extends Controller
         ]);
     }
 
-    // EXCLUIR MATERIAL
-    public function destroy($id)
+    // Excluir material
+    public function destroy(Request $request, $id): JsonResponse
     {
+        if ($erro = $this->verificarAdmin($request)) {
+            return $erro;
+        }
+
         $material = Material::find($id);
 
         if (! $material) {
@@ -110,9 +196,10 @@ class MaterialController extends Controller
             return response()->json([
                 'mensagem' => 'Material excluído com sucesso!',
             ]);
+
         } catch (QueryException $e) {
             return response()->json([
-                'mensagem' => 'Não foi possível excluir o material. Verifique se existem registros vinculados a ele.',
+                'mensagem' => 'Não foi possível excluir o material. Existem registros vinculados a ele.',
             ], 409);
         }
     }

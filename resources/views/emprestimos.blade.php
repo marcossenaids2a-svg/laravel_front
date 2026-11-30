@@ -55,7 +55,7 @@
                 <div class="avatar">H</div>
                 <div>
                     <strong>Usuário</strong>
-                    <small>Administrador</small>
+                    <small>{{ $isAdmin ? 'Administrador' : 'Usuário' }}</small>
                 </div>
             </div>
         </header>
@@ -68,9 +68,9 @@
                     <p>Consulte e acompanhe os empréstimos de materiais do laboratório.</p>
                 </div>
 
-                <button type="button" class="btn-new" id="btnNovoEmprestimo">
-                    + Novo empréstimo
-                </button>
+                @if ($isAdmin)
+                    <a href="{{ route('emprestimos.create') }}" class="btn-new">+ Novo empréstimo</a>
+                @endif
             </div>
 
             <div class="filters">
@@ -96,6 +96,7 @@
                             <tr>
                                 <th>Código</th>
                                 <th>Material</th>
+                                <th>Quantidade</th>
                                 <th>Responsável</th>
                                 <th>Retirada</th>
                                 <th>Devolução prevista</th>
@@ -105,65 +106,23 @@
                         </thead>
 
                         <tbody>
-                            <tr data-status="Ativo">
-                                <td>EMP-001</td>
-                                <td class="material-name">Arduino Uno R3</td>
-                                <td>João Silva</td>
-                                <td>05/10/2026</td>
-                                <td>10/10/2026</td>
-                                <td><span class="status active">Ativo</span></td>
-                                <td>
-                                    <button class="btn-action devolver">Devolver</button>
-                                </td>
-                            </tr>
-
-                            <tr data-status="Pendente">
-                                <td>EMP-002</td>
-                                <td class="material-name">Kit LEGO Mindstorms EV3</td>
-                                <td>Maria Oliveira</td>
-                                <td>07/10/2026</td>
-                                <td>12/10/2026</td>
-                                <td><span class="status pending">Pendente</span></td>
-                                <td>
-                                    <button class="btn-action devolver">Devolver</button>
-                                </td>
-                            </tr>
-
-                            <tr data-status="Ativo">
-                                <td>EMP-003</td>
-                                <td class="material-name">Sensor Ultrassônico HC-SR04</td>
-                                <td>Pedro Santos</td>
-                                <td>06/10/2026</td>
-                                <td>09/10/2026</td>
-                                <td><span class="status active">Ativo</span></td>
-                                <td>
-                                    <button class="btn-action devolver">Devolver</button>
-                                </td>
-                            </tr>
-
-                            <tr data-status="Devolvido">
-                                <td>EMP-004</td>
-                                <td class="material-name">Multímetro Digital</td>
-                                <td>Ana Costa</td>
-                                <td>01/10/2026</td>
-                                <td>04/10/2026</td>
-                                <td><span class="status returned">Devolvido</span></td>
-                                <td>
-                                    <span class="text-muted">Concluído</span>
-                                </td>
-                            </tr>
-
-                            <tr data-status="Ativo">
-                                <td>EMP-005</td>
-                                <td class="material-name">Raspberry Pi 4 Model B</td>
-                                <td>Lucas Mendes</td>
-                                <td>07/10/2026</td>
-                                <td>14/10/2026</td>
-                                <td><span class="status active">Ativo</span></td>
-                                <td>
-                                    <button class="btn-action devolver">Devolver</button>
-                                </td>
-                            </tr>
+                            @forelse ($emprestimos as $emprestimo)
+                                @php($status = ucfirst(strtolower($emprestimo->status)))
+                                @foreach ($emprestimo->itens as $item)
+                                    <tr data-status="{{ $status }}">
+                                        <td>EMP-{{ str_pad((string) $emprestimo->id, 3, '0', STR_PAD_LEFT) }}</td>
+                                        <td class="material-name">{{ $item->material?->nome }}</td>
+                                        <td>{{ $item->quantidade }}</td>
+                                        <td>{{ $emprestimo->usuario?->nome }}</td>
+                                        <td>{{ $emprestimo->data_emprestimo->format('d/m/Y') }}</td>
+                                        <td>{{ $emprestimo->data_devolucao?->format('d/m/Y') ?? '—' }}</td>
+                                        <td><span class="status {{ strtolower($status) === 'devolvido' ? 'returned' : (strtolower($status) === 'pendente' ? 'pending' : 'active') }}">{{ $status }}</span></td>
+                                        <td><span class="text-muted">—</span></td>
+                                    </tr>
+                                @endforeach
+                            @empty
+                                <tr><td colspan="8" class="text-center text-muted">Nenhum empréstimo encontrado.</td></tr>
+                            @endforelse
                         </tbody>
                     </table>
 
@@ -173,11 +132,7 @@
                 </div>
             </div>
 
-            <p class="demo-notice">
-                Dados ilustrativos para demonstração. As alterações não são salvas.
-            </p>
-
-        </section>
+</section>
     </main>
 </div>
 

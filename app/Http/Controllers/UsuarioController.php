@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Funcionario;
 use App\Models\Usuario;
 use App\Models\UsuarioToken;
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
@@ -27,7 +29,7 @@ class UsuarioController extends Controller
         ]);
 
         try {
-            $usuario = new Usuario();
+            $usuario = new Usuario;
             $usuario->nome = $dados['nome'];
             $usuario->email = $dados['email'];
             $usuario->senha = Hash::make($dados['senha']);
@@ -41,13 +43,13 @@ class UsuarioController extends Controller
             return response()->json([
                 'mensagem' => 'Usuário criado com sucesso!',
                 'usuario' => $usuario,
-                'erro' => 'n'
+                'erro' => 'n',
             ], 201);
 
         } catch (\Throwable $th) {
             return response()->json([
                 'mensagem' => 'Erro ao criar usuário.',
-                'erro' => 's'
+                'erro' => 's',
             ], 500);
         }
     }
@@ -61,10 +63,10 @@ class UsuarioController extends Controller
 
         $usuario = Usuario::find($request->input('id'));
 
-        if (!$usuario) {
+        if (! $usuario) {
             return response()->json([
                 'mensagem' => 'Usuário não encontrado.',
-                'erro' => 's'
+                'erro' => 's',
             ], 404);
         }
 
@@ -73,7 +75,7 @@ class UsuarioController extends Controller
 
         return response()->json([
             'usuario' => $usuario,
-            'erro' => 'n'
+            'erro' => 'n',
         ], 200);
     }
 
@@ -85,7 +87,7 @@ class UsuarioController extends Controller
 
         return response()->json([
             'usuarios' => $usuarios,
-            'erro' => 'n'
+            'erro' => 'n',
         ], 200);
     }
 
@@ -94,7 +96,7 @@ class UsuarioController extends Controller
     {
         return response()->json([
             'usuarios' => Usuario::select('nome', 'email')->get(),
-            'erro' => 'n'
+            'erro' => 'n',
         ], 200);
     }
 
@@ -104,7 +106,7 @@ class UsuarioController extends Controller
         $dados = $request->validate([
             'id' => 'required|exists:usuarios,id',
             'nome' => 'sometimes|required|string|max:255',
-            'email' => 'sometimes|required|email|unique:usuarios,email,' . $request->input('id'),
+            'email' => 'sometimes|required|email|unique:usuarios,email,'.$request->input('id'),
             'senha' => 'sometimes|required|string|min:6',
             'tipo' => 'sometimes|required|string',
             'ativo' => 'sometimes|required|boolean',
@@ -137,13 +139,13 @@ class UsuarioController extends Controller
 
             return response()->json([
                 'mensagem' => 'Usuário atualizado com sucesso!',
-                'erro' => 'n'
+                'erro' => 'n',
             ], 200);
 
         } catch (\Throwable $th) {
             return response()->json([
                 'mensagem' => 'Erro ao atualizar usuário.',
-                'erro' => 's'
+                'erro' => 's',
             ], 500);
         }
     }
@@ -161,13 +163,13 @@ class UsuarioController extends Controller
 
             return response()->json([
                 'mensagem' => 'Usuário deletado com sucesso!',
-                'erro' => 'n'
+                'erro' => 'n',
             ], 200);
 
         } catch (\Throwable $th) {
             return response()->json([
                 'mensagem' => 'Erro ao deletar usuário.',
-                'erro' => 's'
+                'erro' => 's',
             ], 500);
         }
     }
@@ -183,17 +185,17 @@ class UsuarioController extends Controller
         $usuario = Usuario::where('email', $dados['email'])->first();
 
         if (
-            !$usuario ||
-            !Hash::check($dados['senha'], $usuario->senha)
+            ! $usuario ||
+            ! Hash::check($dados['senha'], $usuario->senha)
         ) {
             return response()->json([
                 'mensagem' => 'Email ou senha inválidos.',
-                'erro' => 's'
+                'erro' => 's',
             ], 401);
         }
 
         // Gerar token aleatório
-        $userToken = new UsuarioToken();
+        $userToken = new UsuarioToken;
         $userToken->usuario_id = $usuario->id;
         $userToken->token = bin2hex(random_bytes(32));
         $userToken->valido_ate = now()->addDays(7);
@@ -203,7 +205,7 @@ class UsuarioController extends Controller
             'mensagem' => 'Login realizado com sucesso!',
             'erro' => 'n',
             'usuario_id' => $usuario->id,
-            'token' => $userToken->token
+            'token' => $userToken->token,
         ], 200);
     }
 
@@ -223,10 +225,10 @@ class UsuarioController extends Controller
             ->where('valido_ate', '>', now())
             ->first();
 
-        if (!$token) {
+        if (! $token) {
             return response()->json([
                 'mensagem' => 'Token inválido ou já desconectado.',
-                'erro' => 's'
+                'erro' => 's',
             ], 401);
         }
 
@@ -234,17 +236,16 @@ class UsuarioController extends Controller
 
         return response()->json([
             'mensagem' => 'Logout realizado com sucesso!',
-            'erro' => 'n'
+            'erro' => 'n',
         ], 200);
     }
-}
 
-public function tabela_html(Request $request)
-{
-    $dados = Usuario::select('usuario.nome', 'usuario.email', 'usuario.tipo', 'usuario.ativo, 'funcionario.nome, 'funcionario.email', 'funcionario.cargo')
-    ->join('funcionario', 'usuario.id', '=', 'funcionario.usuario_id')
-    ->get();
+    public function tabela_html(): View
+    {
+        $dados = Funcionario::query()
+            ->orderBy('nome')
+            ->get();
 
-
-        Return view('tabela')->with('dados', $dados);
+        return view('tabela')->with('dados', $dados);
+    }
 }

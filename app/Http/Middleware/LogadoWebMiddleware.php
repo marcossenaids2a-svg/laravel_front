@@ -43,7 +43,7 @@ class LogadoWebMiddleware
 
     private function redirectToLogin(): RedirectResponse
     {
-        return redirect()->route('login')->with('error', 'Você precisa estar logado para acessar esta página.')
+        return redirect('/login')->with('error', 'Você precisa estar logado para acessar esta página.')
             ->withCookie(cookie()->forget('usuario_id'))
             ->withCookie(cookie()->forget('token'));
     }

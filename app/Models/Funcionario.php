@@ -13,7 +13,13 @@ class Funcionario extends Model
         'email',
         'cargo',
         'senha',
+        'imagem',
     ];
+
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'usuario_id');
+    }
 
     protected $hidden = [
         'senha',

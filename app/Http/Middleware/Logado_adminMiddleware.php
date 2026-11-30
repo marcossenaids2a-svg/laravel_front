@@ -2,32 +2,34 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Admin;
 use Closure;
 use Illuminate\Http\Request;
-use App\Models\Admin;
 use Symfony\Component\HttpFoundation\Response;
 
 class Logado_adminMiddleware
 {
     public function handle(Request $request, Closure $next): Response
     {
-        // Verifica se existe usuário logado
-        $usuario_id = $request->cookie('usuario_id');
+        // Recupera o usuário autenticado pelo middleware de login
+        $usuario = $request->attributes->get('usuario');
 
-        if (!$usuario_id) {
-            return redirect()->route('login')
+        // Se não existir usuário autenticado
+        if (! $usuario) {
+            return redirect('/login')
                 ->with('error', 'Faça login para continuar.');
         }
 
-        // Verifica se o usuário é administrador
-        $admin = Admin::where('usuario_id', $usuario_id)->first();
+        // Verifica se o usuário possui cadastro de administrador
+        $isAdmin = Admin::where('usuario_id', $usuario->id)->exists();
 
-        if (!$admin) {
-            return redirect()->route('dashboard')
-                ->with('error', 'Você não tem permissão para acessar esta página.');
+        // Bloqueia usuários comuns
+        if (! $isAdmin) {
+            return redirect()->route('minha.area')
+                ->with('error', 'Você não tem permissão para acessar essa área.');
         }
 
-        // Permite continuar
+        // Administrador autorizado
         return $next($request);
     }
 }

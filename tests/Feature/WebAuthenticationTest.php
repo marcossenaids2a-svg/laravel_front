@@ -10,7 +10,9 @@ use App\Models\Usuario;
 use App\Models\UsuarioToken;
 use DateTimeInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class WebAuthenticationTest extends TestCase
@@ -20,13 +22,16 @@ class WebAuthenticationTest extends TestCase
     public function test_guest_is_redirected_to_login_for_internal_pages(): void
     {
         $this->get('/dashboard')
-            ->assertRedirect(route('login'));
+            ->assertRedirect(url('/login'));
 
         $this->get(route('funcionario.index'))
-            ->assertRedirect(route('login'));
+            ->assertRedirect(url('/login'));
+
+        $this->get(route('tabela'))
+            ->assertRedirect(url('/login'));
 
         $this->post(route('funcionario.cadastrar'))
-            ->assertRedirect(route('login'));
+            ->assertRedirect(url('/login'));
     }
 
     public function test_common_user_sees_user_dashboard_and_cannot_open_admin_panel(): void
@@ -95,6 +100,46 @@ class WebAuthenticationTest extends TestCase
             ->assertSee('name="cargo"', false);
     }
 
+    public function test_common_user_cannot_open_user_management_table(): void
+    {
+        $usuario = $this->createUsuario();
+        $token = $this->createToken($usuario);
+
+        $this->withUnencryptedCookie('usuario_id', (string) $usuario->id)
+            ->withUnencryptedCookie('token', $token->token)
+            ->get(route('tabela'))
+            ->assertRedirect(route('minha.area'));
+    }
+
+    public function test_admin_can_open_user_management_table_with_employee_data(): void
+    {
+        $usuario = $this->createUsuario();
+        Admin::create(['usuario_id' => $usuario->id]);
+        $token = $this->createToken($usuario);
+
+        $funcionario = Funcionario::create([
+            'nome' => 'Funcionário da tabela',
+            'email' => 'funcionario-tabela@example.com',
+            'senha' => Hash::make('senha-segura'),
+            'cargo' => 'Técnico',
+        ]);
+
+        $this->withUnencryptedCookie('usuario_id', (string) $usuario->id)
+            ->withUnencryptedCookie('token', $token->token)
+            ->get(route('tabela'))
+            ->assertOk()
+            ->assertViewIs('tabela')
+            ->assertViewHas('dados', fn ($dados): bool => $dados->contains(
+                fn ($dado): bool => $dado->id === $funcionario->id
+                    && $dado->nome === 'Funcionário da tabela'
+                    && $dado->email === 'funcionario-tabela@example.com'
+                    && $dado->cargo === 'Técnico'
+            ))
+            ->assertSee('Funcionário da tabela')
+            ->assertSee('funcionario-tabela@example.com')
+            ->assertSee('Técnico');
+    }
+
     public function test_expired_token_is_rejected_and_cleared(): void
     {
         $usuario = $this->createUsuario();
@@ -103,7 +148,7 @@ class WebAuthenticationTest extends TestCase
         $this->withCookie('usuario_id', (string) $usuario->id)
             ->withCookie('token', $token->token)
             ->get('/dashboard')
-            ->assertRedirect(route('login'))
+        ->assertRedirect(url('/login'))
             ->assertCookieExpired('usuario_id')
             ->assertCookieExpired('token');
     }
@@ -117,7 +162,7 @@ class WebAuthenticationTest extends TestCase
         $this->withUnencryptedCookie('usuario_id', (string) $usuario->id)
             ->withUnencryptedCookie('token', $token->token)
             ->get('/dashboard')
-            ->assertRedirect(route('login'));
+        ->assertRedirect(url('/login'));
     }
 
     public function test_unauthenticated_api_request_is_rejected(): void
@@ -251,7 +296,7 @@ class WebAuthenticationTest extends TestCase
         $this->withUnencryptedCookie('usuario_id', (string) $usuario->id)
             ->withUnencryptedCookie('token', $token->token)
             ->post(route('logout'))
-            ->assertRedirect(route('login'))
+            ->assertRedirect(url('/login'))
             ->assertCookieExpired('usuario_id')
             ->assertCookieExpired('token');
 
@@ -287,6 +332,67 @@ class WebAuthenticationTest extends TestCase
         $this->assertTrue(Hash::check('senha-segura', $funcionario->senha));
     }
 
+    public function test_admin_can_upload_employee_image_and_receive_json_response(): void
+    {
+        $usuario = $this->createUsuario();
+        Admin::create(['usuario_id' => $usuario->id]);
+        $token = $this->createToken($usuario);
+        Storage::fake('public');
+
+        $response = $this->withCredentials()
+            ->withUnencryptedCookie('usuario_id', (string) $usuario->id)
+            ->withUnencryptedCookie('token', $token->token)
+            ->withHeaders([
+                'Accept' => 'application/json',
+                'X-Requested-With' => 'XMLHttpRequest',
+            ])
+            ->post(route('funcionario.cadastrar'), [
+                'nome' => 'Funcionário com foto',
+                'email' => 'funcionario-foto@example.com',
+                'cargo' => 'Técnico',
+                'senha' => 'senha-segura',
+                'confirmar_senha' => 'senha-segura',
+                'imagem' => UploadedFile::fake()->image('funcionario.jpg'),
+            ]);
+
+        $response->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('message', 'Funcionário cadastrado com sucesso!');
+
+        $funcionario = Funcionario::where('email', 'funcionario-foto@example.com')->firstOrFail();
+        $this->assertNotEmpty($funcionario->imagem);
+        Storage::disk('public')->assertExists($funcionario->imagem);
+    }
+
+    public function test_admin_cannot_upload_a_non_image_as_employee_image(): void
+    {
+        $usuario = $this->createUsuario();
+        Admin::create(['usuario_id' => $usuario->id]);
+        $token = $this->createToken($usuario);
+        Storage::fake('public');
+
+        $response = $this->withCredentials()
+            ->withUnencryptedCookie('usuario_id', (string) $usuario->id)
+            ->withUnencryptedCookie('token', $token->token)
+            ->postJson(route('funcionario.cadastrar'), [
+                'nome' => 'Funcionário com arquivo inválido',
+                'email' => 'funcionario-invalido@example.com',
+                'cargo' => 'Técnico',
+                'senha' => 'senha-segura',
+                'confirmar_senha' => 'senha-segura',
+                'imagem' => UploadedFile::fake()->createWithContent('arquivo.txt', 'texto sem imagem'),
+            ]);
+
+        $response->assertUnprocessable()
+            ->assertJsonValidationErrors(['imagem'])
+            ->assertJsonPath('errors.imagem.0', 'Selecione um arquivo de imagem válido.');
+
+        $this->assertDatabaseMissing('funcionarios', [
+            'email' => 'funcionario-invalido@example.com',
+        ]);
+        Storage::disk('public')->assertEmpty();
+    }
+
     public function test_employee_validation_rejects_duplicate_email_and_mismatched_password(): void
     {
         $usuario = $this->createUsuario();
@@ -313,6 +419,183 @@ class WebAuthenticationTest extends TestCase
             ->assertSessionHasInput('nome', 'Novo funcionário');
 
         $this->assertDatabaseCount('funcionarios', 1);
+    }
+
+    public function test_admin_can_view_employees_with_public_photo_urls(): void
+    {
+        $usuario = $this->createUsuario();
+        Admin::create(['usuario_id' => $usuario->id]);
+        $token = $this->createToken($usuario);
+        Storage::fake('public');
+        Storage::disk('public')->put('funcionarios/foto.jpg', 'conteudo da imagem');
+
+        $funcionario = Funcionario::create([
+            'nome' => 'Funcionário listado',
+            'email' => 'funcionario-listado@example.com',
+            'cargo' => 'Técnico',
+            'senha' => Hash::make('senha-segura'),
+            'imagem' => 'funcionarios/foto.jpg',
+        ]);
+
+        $this->withUnencryptedCookie('usuario_id', (string) $usuario->id)
+            ->withUnencryptedCookie('token', $token->token)
+            ->get(route('tabela'))
+            ->assertOk()
+            ->assertViewIs('tabela')
+            ->assertViewHas('dados', fn ($dados): bool => $dados->contains(
+                fn ($dado): bool => $dado->id === $funcionario->id
+                    && $dado->nome === 'Funcionário listado'
+                    && $dado->email === 'funcionario-listado@example.com'
+                    && $dado->cargo === 'Técnico'
+            ))
+            ->assertSee('/storage/funcionarios/foto.jpg', false)
+            ->assertSee('Editar');
+    }
+
+    public function test_admin_sees_message_when_no_employees_are_registered(): void
+    {
+        $usuario = $this->createUsuario();
+        Admin::create(['usuario_id' => $usuario->id]);
+        $token = $this->createToken($usuario);
+
+        $this->withUnencryptedCookie('usuario_id', (string) $usuario->id)
+            ->withUnencryptedCookie('token', $token->token)
+            ->get(route('tabela'))
+            ->assertOk()
+            ->assertSee('Não há funcionários cadastrados.');
+    }
+
+    public function test_admin_can_load_employee_data_for_editing(): void
+    {
+        $usuario = $this->createUsuario();
+        Admin::create(['usuario_id' => $usuario->id]);
+        $token = $this->createToken($usuario);
+
+        $funcionario = Funcionario::create([
+            'nome' => 'Funcionário editável',
+            'email' => 'funcionario-editavel@example.com',
+            'cargo' => 'Técnico',
+            'senha' => Hash::make('senha-segura'),
+        ]);
+
+        $this->withCredentials()
+            ->withUnencryptedCookie('usuario_id', (string) $usuario->id)
+            ->withUnencryptedCookie('token', $token->token)
+            ->getJson(route('funcionario.show', $funcionario))
+            ->assertOk()
+            ->assertJsonPath('id', $funcionario->id)
+            ->assertJsonPath('nome', 'Funcionário editável')
+            ->assertJsonPath('email', 'funcionario-editavel@example.com')
+            ->assertJsonPath('cargo', 'Técnico')
+            ->assertJsonPath('imagem_url', null);
+    }
+
+    public function test_admin_can_update_employee_without_replacing_the_current_photo(): void
+    {
+        $usuario = $this->createUsuario();
+        Admin::create(['usuario_id' => $usuario->id]);
+        $token = $this->createToken($usuario);
+        Storage::fake('public');
+        Storage::disk('public')->put('funcionarios/foto-atual.jpg', 'conteudo da imagem');
+
+        $funcionario = Funcionario::create([
+            'nome' => 'Nome antigo',
+            'email' => 'funcionario-editar@example.com',
+            'cargo' => 'Cargo antigo',
+            'senha' => Hash::make('senha-segura'),
+            'imagem' => 'funcionarios/foto-atual.jpg',
+        ]);
+
+        $this->withCredentials()
+            ->withUnencryptedCookie('usuario_id', (string) $usuario->id)
+            ->withUnencryptedCookie('token', $token->token)
+            ->putJson(route('funcionario.atualizar', $funcionario), [
+                'nome' => 'Nome atualizado',
+                'email' => 'funcionario-editar@example.com',
+                'cargo' => 'Cargo atualizado',
+            ])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('funcionario.nome', 'Nome atualizado')
+            ->assertJsonPath('funcionario.cargo', 'Cargo atualizado')
+            ->assertJsonPath('funcionario.imagem', 'funcionarios/foto-atual.jpg');
+
+        $this->assertDatabaseHas('funcionarios', [
+            'id' => $funcionario->id,
+            'nome' => 'Nome atualizado',
+            'cargo' => 'Cargo atualizado',
+            'imagem' => 'funcionarios/foto-atual.jpg',
+        ]);
+        Storage::disk('public')->assertExists('funcionarios/foto-atual.jpg');
+    }
+
+    public function test_admin_can_change_employee_photo_without_overwriting_the_old_file(): void
+    {
+        $usuario = $this->createUsuario();
+        Admin::create(['usuario_id' => $usuario->id]);
+        $token = $this->createToken($usuario);
+        Storage::fake('public');
+        Storage::disk('public')->put('funcionarios/foto-atual.jpg', 'imagem antiga');
+
+        $funcionario = Funcionario::create([
+            'nome' => 'Funcionário com foto anterior',
+            'email' => 'funcionario-foto-anterior@example.com',
+            'cargo' => 'Técnico',
+            'senha' => Hash::make('senha-segura'),
+            'imagem' => 'funcionarios/foto-atual.jpg',
+        ]);
+
+        $response = $this->withCredentials()
+            ->withUnencryptedCookie('usuario_id', (string) $usuario->id)
+            ->withUnencryptedCookie('token', $token->token)
+            ->putJson(route('funcionario.atualizar', $funcionario), [
+                'nome' => $funcionario->nome,
+                'email' => $funcionario->email,
+                'cargo' => $funcionario->cargo,
+                'imagem' => UploadedFile::fake()->image('foto-nova.jpg'),
+            ]);
+
+        $response->assertOk()
+            ->assertJsonPath('success', true);
+
+        $funcionarioAtualizado = $funcionario->fresh();
+        $this->assertNotSame('funcionarios/foto-atual.jpg', $funcionarioAtualizado->imagem);
+        Storage::disk('public')->assertExists('funcionarios/foto-atual.jpg');
+        Storage::disk('public')->assertExists($funcionarioAtualizado->imagem);
+    }
+
+    public function test_common_user_cannot_list_or_update_employees(): void
+    {
+        $usuario = $this->createUsuario();
+        $token = $this->createToken($usuario);
+
+        $funcionario = Funcionario::create([
+            'nome' => 'Funcionário protegido',
+            'email' => 'funcionario-protegido@example.com',
+            'cargo' => 'Técnico',
+            'senha' => Hash::make('senha-segura'),
+        ]);
+
+        $this->withCredentials()
+            ->withUnencryptedCookie('usuario_id', (string) $usuario->id)
+            ->withUnencryptedCookie('token', $token->token)
+            ->get(route('tabela'))
+            ->assertRedirect(route('minha.area'));
+
+        $this->withCredentials()
+            ->withUnencryptedCookie('usuario_id', (string) $usuario->id)
+            ->withUnencryptedCookie('token', $token->token)
+            ->putJson(route('funcionario.atualizar', $funcionario), [
+                'nome' => 'Alteração não autorizada',
+                'email' => $funcionario->email,
+                'cargo' => $funcionario->cargo,
+            ])
+            ->assertRedirect(route('minha.area'));
+
+        $this->assertDatabaseHas('funcionarios', [
+            'id' => $funcionario->id,
+            'nome' => 'Funcionário protegido',
+        ]);
     }
 
     private function createUsuario(): Usuario

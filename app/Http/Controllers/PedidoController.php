@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Admin;
 use App\Models\Pedido;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\QueryException;
@@ -10,20 +11,43 @@ use Illuminate\Http\Request;
 
 class PedidoController extends Controller
 {
+    // Verificar se o usuário logado é administrador
+    private function isAdmin(Request $request): bool
+    {
+        $usuario = $request->attributes->get('usuario');
+
+        if (! $usuario) {
+            return false;
+        }
+
+        return Admin::where('usuario_id', $usuario->id)->exists();
+    }
+
+    // Abrir página de pedidos
     public function index(Request $request): View
     {
         return view('pedidos', [
             'usuario' => $request->attributes->get('usuario'),
+            'isAdmin' => $this->isAdmin($request),
         ]);
     }
 
-    // Listar todos os pedidos
+    // Listar pedidos
     public function listar_pedidos(Request $request): JsonResponse
     {
+        $usuario = $request->attributes->get('usuario');
+
+        if (! $usuario) {
+            return response()->json([
+                'mensagem' => 'Usuário não autenticado.',
+            ], 401);
+        }
+
         $pedidos = Pedido::query();
 
-        if (! $request->attributes->get('admin')) {
-            $pedidos->where('id_usuario', $request->attributes->get('usuario')->id);
+        // Usuário comum visualiza somente seus pedidos
+        if (! $this->isAdmin($request)) {
+            $pedidos->where('id_usuario', $usuario->id);
         }
 
         return response()->json($pedidos->get());
@@ -32,10 +56,18 @@ class PedidoController extends Controller
     // Consultar pedido por ID
     public function ver_pedido(Request $request, int $id): JsonResponse
     {
+        $usuario = $request->attributes->get('usuario');
+
+        if (! $usuario) {
+            return response()->json([
+                'mensagem' => 'Usuário não autenticado.',
+            ], 401);
+        }
+
         $pedidos = Pedido::query();
 
-        if (! $request->attributes->get('admin')) {
-            $pedidos->where('id_usuario', $request->attributes->get('usuario')->id);
+        if (! $this->isAdmin($request)) {
+            $pedidos->where('id_usuario', $usuario->id);
         }
 
         $pedido = $pedidos->find($id);
@@ -49,9 +81,15 @@ class PedidoController extends Controller
         return response()->json($pedido);
     }
 
-    // Cadastrar pedido
-    public function cadastrar_pedido(Request $request)
+    // Cadastrar pedido (somente administrador)
+    public function cadastrar_pedido(Request $request): JsonResponse
     {
+        if (! $this->isAdmin($request)) {
+            return response()->json([
+                'mensagem' => 'Você não tem permissão para cadastrar pedidos.',
+            ], 403);
+        }
+
         $dados = $request->validate([
             'id_usuario' => 'required|integer|exists:usuarios,id',
             'id_material' => 'required|integer|exists:materiais,id',
@@ -67,9 +105,15 @@ class PedidoController extends Controller
         ], 201);
     }
 
-    // Alterar pedido
-    public function alterar_pedido(Request $request, $id)
+    // Alterar pedido (somente administrador)
+    public function alterar_pedido(Request $request, int $id): JsonResponse
     {
+        if (! $this->isAdmin($request)) {
+            return response()->json([
+                'mensagem' => 'Você não tem permissão para alterar pedidos.',
+            ], 403);
+        }
+
         $pedido = Pedido::find($id);
 
         if (! $pedido) {
@@ -89,13 +133,19 @@ class PedidoController extends Controller
 
         return response()->json([
             'mensagem' => 'Pedido alterado com sucesso!',
-            'pedido' => $pedido,
+            'pedido' => $pedido->fresh(),
         ]);
     }
 
-    // Excluir pedido
-    public function destroy($id)
+    // Excluir pedido (somente administrador)
+    public function destroy(Request $request, int $id): JsonResponse
     {
+        if (! $this->isAdmin($request)) {
+            return response()->json([
+                'mensagem' => 'Você não tem permissão para excluir pedidos.',
+            ], 403);
+        }
+
         $pedido = Pedido::find($id);
 
         if (! $pedido) {
@@ -108,8 +158,9 @@ class PedidoController extends Controller
             $pedido->delete();
 
             return response()->json([
-                'mensagem' => 'Pedido deletado com sucesso!',
+                'mensagem' => 'Pedido excluído com sucesso!',
             ]);
+
         } catch (QueryException $e) {
             return response()->json([
                 'mensagem' => 'Não foi possível excluir o pedido, pois existem registros relacionados.',

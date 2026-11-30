@@ -9,12 +9,12 @@ use App\Http\Controllers\LoginController;
 use App\Http\Controllers\LoginDoisController;
 use App\Http\Controllers\MaterialController;
 use App\Http\Controllers\PedidoController;
+use App\Http\Controllers\UsuarioController;
 use App\Http\Middleware\Logado_adminMiddleware;
 use App\Http\Middleware\LogadoWebMiddleware;
 use App\Models\UsuarioToken;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\UsuarioController;
 
 // ======================================
 // ROTAS PÚBLICAS
@@ -37,13 +37,13 @@ Route::get('/login_teste', [LoginDoisController::class, 'mostrarLogin'])
 
 Route::middleware([LogadoWebMiddleware::class])->group(function () {
 
-    // Dashboard
+    // Redireciona conforme o perfil
     Route::get('/dashboard', [DashboardController::class, 'index'])
         ->name('dashboard');
 
-    // Home
-    Route::get('/home', [HomeController::class, 'mostrarHome'])
-        ->name('home');
+    // Área individual do usuário
+    Route::get('/minha-area', [DashboardController::class, 'minhaArea'])
+        ->name('minha.area');
 
     // Materiais
     Route::get('/materiais', [MaterialController::class, 'index'])
@@ -57,10 +57,11 @@ Route::middleware([LogadoWebMiddleware::class])->group(function () {
     Route::get('/pedidos', [PedidoController::class, 'index'])
         ->name('pedidos');
 
-    // ======================================
-    // LOGOUT
-    // ======================================
+    // Home
+    Route::get('/home', [HomeController::class, 'mostrarHome'])
+        ->name('home');
 
+    // Logout
     Route::post('/logout', function (Request $request) {
 
         $usuario_id = $request->cookie('usuario_id');
@@ -70,28 +71,58 @@ Route::middleware([LogadoWebMiddleware::class])->group(function () {
             ->where('token', $token)
             ->delete();
 
-        return redirect()->route('login')
+        return redirect('/login')
             ->withCookie(cookie()->forget('usuario_id'))
             ->withCookie(cookie()->forget('token'));
 
     })->name('logout');
 
     // ======================================
-    // ROTAS EXCLUSIVAS DO ADMINISTRADOR
+    // EXCLUSIVO DO ADMINISTRADOR
     // ======================================
 
     Route::middleware([Logado_adminMiddleware::class])->group(function () {
 
+        // Dashboard administrativo
+        Route::get('/admin/dashboard',
+            [DashboardController::class, 'adminDashboard']
+        )->name('admin.dashboard');
+
         // Painel administrativo
-        Route::get('/paineladmin', [AdminController::class, 'mostrarPainelAdmin'])->name('paineladmin');
+        Route::get('/paineladmin',
+            [AdminController::class, 'mostrarPainelAdmin']
+        )->name('paineladmin');
 
-        // Cadastro de funcionário - SOMENTE ADMIN
-        Route::get('/cadastrar_funcionario', [FuncionarioController::class, 'index'])->name('funcionario.index');
+        // NOVO MATERIAL
+        Route::get('/materiais/novo', [MaterialController::class, 'create'])->name('materiais.create');
+        Route::post('/materiais/novo', [MaterialController::class, 'storeWeb'])->name('materiais.store');
 
-        // Salvar funcionário
-        Route::post('/cadastrar_funcionario', [FuncionarioController::class, 'cadastrar'])->name('funcionario.cadastrar');
+        // NOVO EMPRÉSTIMO
+        Route::get('/emprestimos/novo', [EmprestimoController::class, 'create'])->name('emprestimos.create');
+        Route::post('/emprestimos/novo', [EmprestimoController::class, 'storeWeb'])->name('emprestimos.store');
 
+        // Cadastro de funcionário
+        Route::get('/cadastrar_funcionario',
+            [FuncionarioController::class, 'index']
+        )->name('funcionario.index');
 
-        Route::get('/tabela', [UsuarioController::class, 'tabela_html'])->middleware([Logado_adminMiddleware::class])->name('tabela');
+        Route::post('/cadastrar_funcionario',
+            [FuncionarioController::class, 'cadastrar']
+        )->name('funcionario.cadastrar');
+
+        Route::get('/funcionarios/{funcionario}',
+            [FuncionarioController::class, 'show']
+        )->name('funcionario.show');
+
+        Route::put('/funcionarios/{funcionario}',
+            [FuncionarioController::class, 'atualizar']
+        )->name('funcionario.atualizar');
+
+        // Gerenciar usuários
+        Route::get('/tabela',
+            [UsuarioController::class, 'tabela_html']
+        )->name('tabela');
+
     });
+
 });

@@ -3,10 +3,13 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Material extends Model
 {
     protected $table = 'materiais';
+
+    public $timestamps = false;
 
     protected $fillable = [
         'codigo',
@@ -20,4 +23,14 @@ class Material extends Model
         'estado',
         'tipo_material',
     ];
+
+    public function categoria(): BelongsTo
+    {
+        return $this->belongsTo(Categoria::class, 'id_categoria');
+    }
+
+    public function localizacao(): BelongsTo
+    {
+        return $this->belongsTo(Localizacao::class, 'id_localizacao');
+    }
 }

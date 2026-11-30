@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 
@@ -72,8 +71,8 @@
                 <span>⚙</span> Painel administrativo
             </a>
 
-            <a href="{{ route('listar_usuarios') }}"
-               class="menu-link {{ request()->routeIs('listar_usuarios*') ? 'active' : '' }}">
+            <a href="{{ route('tabela') }}"
+               class="menu-link {{ request()->routeIs('tabela') ? 'active' : '' }}">
                 <span>♙</span> Gerenciar usuários
             </a>
 
@@ -308,7 +307,7 @@
                             <span class="arrow">›</span>
                         </a>
 
-                        <a href="{{ route('listar_usuarios') }}" class="quick-link">
+                        <a href="{{ route('tabela') }}" class="quick-link">
                             <span class="quick-icon">♙</span>
                             <span>
                                 <strong>Gerenciar usuários</strong>

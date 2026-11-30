@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ItemEmprestimo extends Model
 {
@@ -11,6 +12,11 @@ class ItemEmprestimo extends Model
     protected $fillable = [
         'id_emprestimo',
         'id_material',
-        'quantidade'
+        'quantidade',
     ];
+
+    public function material(): BelongsTo
+    {
+        return $this->belongsTo(Material::class, 'id_material');
+    }
 }
