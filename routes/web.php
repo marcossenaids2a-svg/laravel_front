@@ -110,6 +110,10 @@ Route::middleware([LogadoWebMiddleware::class])->group(function () {
             [FuncionarioController::class, 'cadastrar']
         )->name('funcionario.cadastrar');
 
+        Route::get('/funcionarios/{funcionario}/editar',
+            [FuncionarioController::class, 'editar']
+        )->name('funcionario.editar');
+
         Route::get('/funcionarios/{funcionario}',
             [FuncionarioController::class, 'show']
         )->name('funcionario.show');

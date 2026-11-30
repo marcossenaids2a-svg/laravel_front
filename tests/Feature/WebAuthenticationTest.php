@@ -490,6 +490,30 @@ class WebAuthenticationTest extends TestCase
             ->assertJsonPath('imagem_url', null);
     }
 
+    public function test_admin_can_open_the_dedicated_employee_edit_page(): void
+    {
+        $usuario = $this->createUsuario();
+        Admin::create(['usuario_id' => $usuario->id]);
+        $token = $this->createToken($usuario);
+
+        $funcionario = Funcionario::create([
+            'nome' => 'Funcionário para editar',
+            'email' => 'funcionario-para-editar@example.com',
+            'cargo' => 'Técnico',
+            'senha' => Hash::make('senha-segura'),
+        ]);
+
+        $this->withUnencryptedCookie('usuario_id', (string) $usuario->id)
+            ->withUnencryptedCookie('token', $token->token)
+            ->get(route('funcionario.editar', $funcionario))
+            ->assertOk()
+            ->assertViewIs('editar_funcionario')
+            ->assertSee('value="Funcionário para editar"', false)
+            ->assertSee('value="funcionario-para-editar@example.com"', false)
+            ->assertSee('value="Técnico"', false)
+            ->assertDontSee('name="senha"', false);
+    }
+
     public function test_admin_can_update_employee_without_replacing_the_current_photo(): void
     {
         $usuario = $this->createUsuario();
@@ -529,7 +553,7 @@ class WebAuthenticationTest extends TestCase
         Storage::disk('public')->assertExists('funcionarios/foto-atual.jpg');
     }
 
-    public function test_admin_can_change_employee_photo_without_overwriting_the_old_file(): void
+    public function test_admin_can_replace_employee_photo_and_delete_the_previous_file(): void
     {
         $usuario = $this->createUsuario();
         Admin::create(['usuario_id' => $usuario->id]);
@@ -560,8 +584,63 @@ class WebAuthenticationTest extends TestCase
 
         $funcionarioAtualizado = $funcionario->fresh();
         $this->assertNotSame('funcionarios/foto-atual.jpg', $funcionarioAtualizado->imagem);
-        Storage::disk('public')->assertExists('funcionarios/foto-atual.jpg');
+        Storage::disk('public')->assertMissing('funcionarios/foto-atual.jpg');
         Storage::disk('public')->assertExists($funcionarioAtualizado->imagem);
+    }
+
+    public function test_admin_can_delete_employee_and_public_photo(): void
+    {
+        $usuario = $this->createUsuario();
+        Admin::create(['usuario_id' => $usuario->id]);
+        $token = $this->createToken($usuario);
+        Storage::fake('public');
+        Storage::disk('public')->put('funcionarios/foto-para-excluir.jpg', 'conteudo da imagem');
+
+        $funcionario = Funcionario::create([
+            'nome' => 'Funcionário para excluir',
+            'email' => 'funcionario-para-excluir@example.com',
+            'cargo' => 'Técnico',
+            'senha' => Hash::make('senha-segura'),
+            'imagem' => 'funcionarios/foto-para-excluir.jpg',
+        ]);
+
+        $this->withCredentials()
+            ->withUnencryptedCookie('usuario_id', (string) $usuario->id)
+            ->withUnencryptedCookie('token', $token->token)
+            ->deleteJson('/api/deletar_funcionario', [
+                'id_funcionario' => $funcionario->id,
+                'usuario_id' => $usuario->id,
+                'token' => $token->token,
+            ])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('erro', 'n')
+            ->assertJsonPath('mensagem', 'Funcionário excluído com sucesso!');
+
+        $this->assertDatabaseMissing('funcionarios', [
+            'id' => $funcionario->id,
+        ]);
+        Storage::disk('public')->assertMissing('funcionarios/foto-para-excluir.jpg');
+    }
+
+    public function test_delete_returns_404_when_employee_is_missing(): void
+    {
+        $usuario = $this->createUsuario();
+        Admin::create(['usuario_id' => $usuario->id]);
+        $token = $this->createToken($usuario);
+
+        $this->withCredentials()
+            ->withUnencryptedCookie('usuario_id', (string) $usuario->id)
+            ->withUnencryptedCookie('token', $token->token)
+            ->deleteJson('/api/deletar_funcionario', [
+                'id_funcionario' => 99999,
+                'usuario_id' => $usuario->id,
+                'token' => $token->token,
+            ])
+            ->assertNotFound()
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('erro', 's')
+            ->assertJsonPath('mensagem', 'Funcionário não encontrado!');
     }
 
     public function test_common_user_cannot_list_or_update_employees(): void
@@ -581,6 +660,22 @@ class WebAuthenticationTest extends TestCase
             ->withUnencryptedCookie('token', $token->token)
             ->get(route('tabela'))
             ->assertRedirect(route('minha.area'));
+
+        $this->withCredentials()
+            ->withUnencryptedCookie('usuario_id', (string) $usuario->id)
+            ->withUnencryptedCookie('token', $token->token)
+            ->get(route('funcionario.editar', $funcionario))
+            ->assertRedirect(route('minha.area'));
+
+        $this->withCredentials()
+            ->withUnencryptedCookie('usuario_id', (string) $usuario->id)
+            ->withUnencryptedCookie('token', $token->token)
+            ->deleteJson('/api/deletar_funcionario', [
+                'id_funcionario' => $funcionario->id,
+                'usuario_id' => $usuario->id,
+                'token' => $token->token,
+            ])
+            ->assertForbidden();
 
         $this->withCredentials()
             ->withUnencryptedCookie('usuario_id', (string) $usuario->id)

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\CategoriaController;
 use App\Http\Controllers\EmprestimoController;
+use App\Http\Controllers\FuncionarioController;
 use App\Http\Controllers\LocalizacaoController;
 use App\Http\Controllers\MaterialController;
 use App\Http\Controllers\PedidoController;
@@ -37,6 +38,9 @@ Route::middleware(LoginApiMiddleware::class)->group(function (): void {
 });
 
 Route::middleware(AdminMiddleware::class)->group(function (): void {
+    Route::delete('/deletar_funcionario', [FuncionarioController::class, 'deletar_funcionario'])
+        ->name('funcionario.deletar');
+
     Route::get('/admin/dashboard', function () {
         return response()->json([
             'message' => 'Acesso autorizado para administrador.',

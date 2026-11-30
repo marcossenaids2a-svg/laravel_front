@@ -210,7 +210,15 @@ $(function () {
         const arquivo = this.files[0];
 
         if (!arquivo) {
-            if (!$('#funcionario_id').val()) {
+            if ($('#funcionario_id').val()) {
+                const imagemOriginal = $form.data('original-image-url') || '';
+
+                if (imagemOriginal) {
+                    $preview.attr('src', imagemOriginal).show();
+                } else {
+                    $preview.attr('src', '').hide();
+                }
+            } else {
                 $preview.attr('src', '').hide();
             }
 
