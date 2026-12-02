@@ -7,10 +7,11 @@ use App\Models\Categoria;
 use App\Models\Localizacao;
 use App\Models\Material;
 use Illuminate\Contracts\View\View;
-use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class MaterialController extends Controller
 {
@@ -54,6 +55,7 @@ class MaterialController extends Controller
         ]);
     }
 
+    // Abrir página de cadastro
     public function create(Request $request): View
     {
         return view('materiais_novo', [
@@ -63,6 +65,18 @@ class MaterialController extends Controller
         ]);
     }
 
+    // Abrir página de edição
+    public function edit(Request $request, Material $material): View
+    {
+        return view('editar_material', [
+            'usuario' => $request->attributes->get('usuario'),
+            'material' => $material,
+            'categorias' => Categoria::query()->orderBy('nome')->get(),
+            'localizacoes' => Localizacao::query()->orderBy('nome')->get(),
+        ]);
+    }
+
+    // Cadastrar material pela web
     public function storeWeb(Request $request): RedirectResponse
     {
         $dados = $request->validate([
@@ -75,8 +89,11 @@ class MaterialController extends Controller
             'quantidade_disponivel' => ['required', 'integer', 'min:0', 'lte:quantidade'],
             'quantidade_minima' => ['required', 'integer', 'min:0'],
             'estado' => ['required', 'string', 'max:255'],
-            'tipo_material' => ['nullable', 'string', 'max:255'],
+            'tipo_material' => ['required', 'string', 'max:255'],
+            'imagem' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:102400'],
         ]);
+
+        $dados['imagem'] = $request->file('imagem')->store('materiais', 'public');
 
         Material::create($dados);
 
@@ -127,20 +144,24 @@ class MaterialController extends Controller
             'quantidade' => 'required|integer|min:0',
             'quantidade_disponivel' => 'required|integer|min:0|lte:quantidade',
             'quantidade_minima' => 'required|integer|min:0',
-            'estado' => 'nullable|string|max:255',
-            'tipo_material' => 'nullable|string|max:255',
+            'estado' => 'required|string|max:255',
+            'tipo_material' => 'required|string|max:255',
+            'imagem' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:102400'],
         ]);
+
+        $dados['imagem'] = $request->file('imagem')->store('materiais', 'public');
 
         $material = Material::create($dados);
 
         return response()->json([
+            'erro' => 'n',
             'mensagem' => 'Material cadastrado com sucesso!',
             'material' => $material,
         ], 201);
     }
 
     // Editar material
-    public function update(Request $request, $id): JsonResponse
+    public function update(Request $request, int $id): JsonResponse
     {
         if ($erro = $this->verificarAdmin($request)) {
             return $erro;
@@ -155,52 +176,78 @@ class MaterialController extends Controller
         }
 
         $dados = $request->validate([
-            'codigo' => 'sometimes|required|string|max:255|unique:materiais,codigo,'.$id,
-            'nome' => 'sometimes|required|string|max:255',
-            'descricao' => 'sometimes|nullable|string',
-            'id_categoria' => 'sometimes|required|integer|exists:categorias,id',
-            'id_localizacao' => 'sometimes|required|integer|exists:localizacoes,id',
-            'quantidade' => 'sometimes|required|integer|min:0',
-            'quantidade_disponivel' => 'sometimes|required|integer|min:0|lte:quantidade',
-            'quantidade_minima' => 'sometimes|required|integer|min:0',
-            'estado' => 'sometimes|nullable|string|max:255',
-            'tipo_material' => 'sometimes|nullable|string|max:255',
+            'codigo' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('materiais', 'codigo')->ignore($material)
+            ],
+            'nome' => ['required', 'string', 'max:255'],
+            'descricao' => ['nullable', 'string'],
+            'id_categoria' => ['required', 'integer', 'exists:categorias,id'],
+            'id_localizacao' => ['required', 'integer', 'exists:localizacoes,id'],
+            'quantidade' => ['required', 'integer', 'min:0'],
+            'quantidade_disponivel' => ['required', 'integer', 'min:0', 'lte:quantidade'],
+            'quantidade_minima' => ['required', 'integer', 'min:0'],
+            'estado' => ['required', 'string', 'max:255'],
+            'tipo_material' => ['required', 'string', 'max:255'],
+            'imagem' => [
+                $material->imagem ? 'nullable' : 'required',
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:102400'
+            ],
         ]);
+
+        $imagemAntiga = $material->imagem;
+
+        if ($request->hasFile('imagem')) {
+            $dados['imagem'] = $request->file('imagem')->store('materiais', 'public');
+        }
 
         $material->update($dados);
 
+        if ($request->hasFile('imagem') && $imagemAntiga) {
+            Storage::disk('public')->delete($imagemAntiga);
+        }
+
         return response()->json([
+            'erro' => 'n',
             'mensagem' => 'Material atualizado com sucesso!',
             'material' => $material->fresh(),
         ]);
     }
 
     // Excluir material
-    public function destroy(Request $request, $id): JsonResponse
+    public function deleta_material(Request $request): JsonResponse
     {
         if ($erro = $this->verificarAdmin($request)) {
             return $erro;
         }
 
-        $material = Material::find($id);
+        $request->validate([
+            'id_material' => 'required|integer'
+        ]);
 
-        if (! $material) {
-            return response()->json([
-                'mensagem' => 'Material não encontrado.',
-            ], 404);
-        }
+        $material = Material::find($request->id_material);
 
-        try {
+        if ($material) {
+
+            if ($material->imagem != null) {
+                Storage::disk('public')->delete($material->imagem);
+            }
+
             $material->delete();
 
             return response()->json([
-                'mensagem' => 'Material excluído com sucesso!',
-            ]);
-
-        } catch (QueryException $e) {
-            return response()->json([
-                'mensagem' => 'Não foi possível excluir o material. Existem registros vinculados a ele.',
-            ], 409);
+                'message' => 'Material deletado com sucesso',
+                'erro' => 'n'
+            ], 200);
         }
+
+        return response()->json([
+            'message' => 'Material não encontrado',
+            'erro' => 's'
+        ], 200);
     }
 }

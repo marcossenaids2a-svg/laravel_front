@@ -96,6 +96,8 @@ Route::middleware([LogadoWebMiddleware::class])->group(function () {
         // NOVO MATERIAL
         Route::get('/materiais/novo', [MaterialController::class, 'create'])->name('materiais.create');
         Route::post('/materiais/novo', [MaterialController::class, 'storeWeb'])->name('materiais.store');
+        Route::get('/materiais/{material}/editar', [MaterialController::class, 'edit'])->name('materiais.edit');
+        Route::delete('/materiais/{material}/deletar', [MaterialController::class, 'deleta_material'])->name('materiais.deletar');
 
         // NOVO EMPRÉSTIMO
         Route::get('/emprestimos/novo', [EmprestimoController::class, 'create'])->name('emprestimos.create');

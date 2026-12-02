@@ -1,254 +1,140 @@
-$(function () {
-    const $form = $('#formFuncionario');
-    const $preview = $('#previewImagem');
-    const $botaoEnviar = $('#enviarFuncionario');
-    const $botaoCancelar = $('#cancelarEdicao');
+$(document).ready(function () {
 
-    function mostrarErro(xhr) {
-        let mensagem = 'Ocorreu um erro ao processar o funcionário.';
+    $("#enviarFuncionario").click(function (event) {
 
-        if (xhr.responseJSON) {
-            if (xhr.responseJSON.errors) {
-                mensagem = Object.keys(xhr.responseJSON.errors)
-                    .map(function (campo) {
-                        return xhr.responseJSON.errors[campo].join('\n');
-                    })
-                    .join('\n');
-            } else if (xhr.responseJSON.message) {
-                mensagem = xhr.responseJSON.message;
-            }
-        }
-
-        Swal.fire({
-            icon: 'error',
-            title: 'Erro!',
-            text: mensagem
-        });
-    }
-
-    function encerrarEdicao() {
-        const imagemAtual = $preview.attr('src') || '';
-
-        if (imagemAtual.indexOf('blob:') === 0) {
-            window.URL.revokeObjectURL(imagemAtual);
-        }
-
-        $form[0].reset();
-        $('#funcionario_id').val('');
-        $('#camposSenha').show().find(':input').prop({
-            required: true,
-            disabled: false
-        });
-        $('#previewImagem').attr('src', '').hide();
-        $('#formFuncionarioTitulo').text('Cadastro de Funcionário');
-        $botaoEnviar.text('Cadastrar funcionário');
-        $botaoCancelar.hide();
-    }
-
-    function carregarFuncionario(id) {
-        $.ajax({
-            type: 'GET',
-            url: $form.data('resource-url') + '/' + encodeURIComponent(id),
-            dataType: 'json',
-            headers: {
-                Accept: 'application/json'
-            }
-        }).done(function (funcionario) {
-            $('#funcionario_id').val(funcionario.id);
-            $('#nome').val(funcionario.nome);
-            $('#email').val(funcionario.email);
-            $('#cargo').val(funcionario.cargo);
-            $('#imagem').val('');
-
-            if (funcionario.imagem_url) {
-                $preview.attr('src', funcionario.imagem_url).show();
-            } else {
-                $preview.attr('src', '').hide();
-            }
-
-            $('#camposSenha').hide().find(':input').prop({
-                required: false,
-                disabled: true
-            }).val('');
-            $('#formFuncionarioTitulo').text('Editar Funcionário');
-            $botaoEnviar.text('Salvar alterações');
-            $botaoCancelar.show();
-            $('html, body').animate({
-                scrollTop: $form.offset().top
-            }, 300);
-        }).fail(mostrarErro);
-    }
-
-    $form.on('submit', function (event) {
         event.preventDefault();
 
-        const isEditing = Boolean($('#funcionario_id').val());
-        const nome = String($('#nome').val() || '').trim();
-        const email = String($('#email').val() || '').trim();
-        const cargo = String($('#cargo').val() || '').trim();
-        const senha = String($('#senha').val() || '');
-        const confirmarSenha = String($('#confirmar_senha').val() || '');
-        const arquivo = $('#imagem')[0].files[0];
+        let nome = $("#nome").val();
+        let email = $("#email").val();
+        let cargo = $("#cargo").val();
+        let senha = $("#senha").val();
+        let confirmar_senha = $("#confirmar_senha").val();
 
-        if (!nome || !email || !cargo) {
+        let usuario_id = $.cookie("usuario_id");
+        let token = $.cookie("token");
+
+        if (nome == "" || email == "" || cargo == "" || senha == "" || confirmar_senha == "") {
+
             Swal.fire({
-                icon: 'error',
-                title: 'Erro',
-                text: 'Preencha nome, e-mail e cargo.'
+                icon: "error",
+                title: "Erro",
+                text: "Preencha todos os campos."
             });
 
             return;
         }
 
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        if (senha != confirmar_senha) {
+
             Swal.fire({
-                icon: 'error',
-                title: 'Erro',
-                text: 'Informe um e-mail válido.'
+                icon: "error",
+                title: "Erro",
+                text: "As senhas não são iguais."
             });
 
             return;
         }
 
-        if (!isEditing && (!senha || !confirmarSenha)) {
+        if (senha.length < 6) {
+
             Swal.fire({
-                icon: 'error',
-                title: 'Erro',
-                text: 'Informe e confirme a senha.'
+                icon: "error",
+                title: "Erro",
+                text: "A senha deve ter pelo menos 6 caracteres."
             });
 
             return;
         }
 
-        if (!isEditing && senha !== confirmarSenha) {
+        let file = $("#imagem")[0].files[0];
+
+        if (file && file.size > 100000000) {
+
             Swal.fire({
-                icon: 'error',
-                title: 'Erro',
-                text: 'As senhas não são iguais.'
+                icon: "warning",
+                title: "Imagem muito grande",
+                text: "A imagem deve ter no máximo 100 MB."
             });
 
             return;
         }
 
-        if (!isEditing && senha.length < 6) {
+        if (file && !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+
             Swal.fire({
-                icon: 'error',
-                title: 'Erro',
-                text: 'A senha deve ter pelo menos 6 caracteres.'
+                icon: "error",
+                title: "Erro",
+                text: "Utilize JPG, PNG ou WEBP."
             });
 
             return;
         }
 
-        if (arquivo) {
-            const formatosPermitidos = ['image/jpeg', 'image/png', 'image/webp'];
+        let formData = new FormData();
 
-            if ($.inArray(arquivo.type, formatosPermitidos) === -1) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Formato inválido!',
-                    text: 'Utilize JPG, PNG ou WEBP.'
-                });
+        formData.append("_token", $('input[name="_token"]').val());
+        formData.append("nome", nome);
+        formData.append("email", email);
+        formData.append("cargo", cargo);
+        formData.append("senha", senha);
+        formData.append("confirmar_senha", confirmar_senha);
+        formData.append("usuario_id", usuario_id);
+        formData.append("token", token);
 
-                return;
-            }
-
-            if (arquivo.size > 200 * 1024 * 1024) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Imagem muito grande!',
-                    text: 'A imagem não pode ultrapassar 200 MB.'
-                });
-
-                return;
-            }
+        if (file) {
+            formData.append("imagem", file);
         }
-
-        const formData = new FormData(this);
-        formData.set('nome', nome);
-        formData.set('email', email);
-        formData.set('cargo', cargo);
-
-        let url = $form.attr('action');
-
-        if (isEditing) {
-            url = $form.data('resource-url') + '/' + encodeURIComponent($('#funcionario_id').val());
-            formData.append('_method', 'PUT');
-        }
-
-        $botaoEnviar.prop('disabled', true);
 
         $.ajax({
-            type: 'POST',
-            url: url,
+
+            type: "POST",
+            url: $("#formFuncionario").attr("action"),
             data: formData,
             processData: false,
             contentType: false,
-            dataType: 'json',
-            headers: {
-                Accept: 'application/json',
-                'X-CSRF-TOKEN': $form.find('[name="_token"]').val()
-            }
-        }).done(function (response) {
-            Swal.fire({
-                icon: 'success',
-                title: 'Sucesso!',
-                text: response.message
-            }).then(function () {
-                window.location.assign($form.data('list-page-url'));
-            });
 
-            encerrarEdicao();
-        }).fail(mostrarErro).always(function () {
-            $botaoEnviar.prop('disabled', false);
+            success: function (response) {
+
+                Swal.fire({
+                    icon: "success",
+                    title: "Sucesso!",
+                    text: "Funcionário cadastrado com sucesso."
+                }).then(function () {
+
+                    window.location.href = $("#formFuncionario").data("list-page-url");
+
+                });
+
+            },
+
+            error: function () {
+
+                Swal.fire({
+                    icon: "error",
+                    title: "Erro",
+                    text: "Não foi possível cadastrar o funcionário."
+                });
+
+            }
+
         });
+
     });
 
-    $botaoCancelar.on('click', encerrarEdicao);
 
-    $('#imagem').on('change', function () {
-        const arquivo = this.files[0];
+    // VISUALIZAR IMAGEM
+    $("#imagem").change(function () {
 
-        if (!arquivo) {
-            if ($('#funcionario_id').val()) {
-                const imagemOriginal = $form.data('original-image-url') || '';
+        let file = $("#imagem")[0].files[0];
 
-                if (imagemOriginal) {
-                    $preview.attr('src', imagemOriginal).show();
-                } else {
-                    $preview.attr('src', '').hide();
-                }
-            } else {
-                $preview.attr('src', '').hide();
-            }
+        if (file) {
 
-            return;
+            let imagem = URL.createObjectURL(file);
+
+            $("#previewImagem").attr("src", imagem).show();
+
         }
 
-        if (arquivo.size > 200 * 1024 * 1024) {
-            Swal.fire({
-                icon: 'error',
-                title: 'Imagem muito grande!',
-                text: 'A imagem não pode ultrapassar 200 MB.'
-            });
-
-            $(this).val('');
-
-            return;
-        }
-
-        const imagemAtual = $preview.attr('src') || '';
-
-        if (imagemAtual.indexOf('blob:') === 0) {
-            window.URL.revokeObjectURL(imagemAtual);
-        }
-
-        $preview.attr('src', window.URL.createObjectURL(arquivo)).show();
     });
 
-    const funcionarioId = $form.data('edit-id');
-
-    if (funcionarioId) {
-        carregarFuncionario(funcionarioId);
-    }
 });

@@ -22,6 +22,7 @@ class Material extends Model
         'quantidade_minima',
         'estado',
         'tipo_material',
+        'imagem',
     ];
 
     public function categoria(): BelongsTo

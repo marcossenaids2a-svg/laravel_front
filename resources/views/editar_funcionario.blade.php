@@ -100,5 +100,5 @@
 @endsection
 
 @push('scripts')
-<script src="{{ asset('cadastro_funcionario.js') }}" defer></script>
+<script src="{{ asset('editar_funcionario.js') }}" defer></script>
 @endpush
